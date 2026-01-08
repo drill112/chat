@@ -1,0 +1,86 @@
+﻿@{
+    ViewData["Title"] = "Чат";
+}
+
+<div class="container mt-4">
+    <h2 class="mb-4">Онлайн чат</h2>
+
+    <div class="row">
+        <div class="col-3">
+            <h5>Пользователи онлайн:</h5>
+            <ul id="usersList" class="list-group"></ul>
+        </div>
+
+        <div class="col-9">
+            <div class="mb-3">
+                <input id="userInput" class="form-control" placeholder="Введите имя..." />
+            </div>
+
+            <div class="mb-3">
+                <input id="messageInput" class="form-control" placeholder="Введите сообщение..." />
+            </div>
+
+            <button id="sendButton" class="btn btn-primary">Отправить</button>
+
+            <hr />
+
+            <ul id="messagesList" class="list-group mt-3"></ul>
+        </div>
+    </div>
+</div>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+<script>
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/chatHub")
+        .configureLogging(signalR.LogLevel.Information)
+        .build();
+
+    document.getElementById("sendButton").disabled = true;
+
+    connection.on("ReceiveMessage", function (user, message) {
+        const li = document.createElement("li");
+        li.classList.add("list-group-item");
+        li.textContent = `${user}: ${message}`;
+        document.getElementById("messagesList").appendChild(li);
+    });
+
+    connection.start().then(function () {
+        connection.invoke("GetUsers");
+        document.getElementById("sendButton").disabled = false;
+    });
+
+    document.getElementById("sendButton").addEventListener("click", function () {
+        const user = document.getElementById("userInput").value;
+        const message = document.getElementById("messageInput").value;
+
+        if (user.trim() === "" || message.trim() === "") return;
+
+        connection.invoke("SendMessage", user, message);
+        document.getElementById("messageInput").value = "";
+    });
+
+    connection.on("UserJoined", function (name) {
+        console.log(name + " joined");
+        connection.invoke("GetUsers");
+    });
+
+    connection.on("UserLeft", function (name) {
+        console.log(name + " left");
+        connection.invoke("GetUsers");
+    });
+
+    connection.on("UsersList", function (users) {
+        const list = document.getElementById("usersList");
+        list.innerHTML = "";
+
+        users.forEach(u => {
+            const li = document.createElement("li");
+            li.classList.add("list-group-item");
+            li.textContent = u.name;
+            list.appendChild(li);
+        });
+    });
+</script>
